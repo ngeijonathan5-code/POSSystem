@@ -9,6 +9,16 @@ import './App.css'
 type Product = { id: number; name: string; sku: string; price: number; stock: number; category: string }
 type CartItem = Product & { quantity: number }
 type PaymentMethod = 'Cash' | 'M-Pesa' | 'Card'
+type PayState = 'idle' | 'sending' | 'waiting' | 'failed'
+type PayStatus = {
+  ok?: boolean
+  settled?: boolean
+  pending?: boolean
+  resultCode?: number | null
+  resultDesc?: string | null
+  message?: string | null
+  error?: string
+}
 type View = 'Dashboard' | 'Point of Sale' | 'Products' | 'Customers' | 'Suppliers' | 'Staff' | 'Reports'
 type Sale = { id: string; time: string; items: CartItem[]; subtotal: number; tax: number; total: number; payment: PaymentMethod; customer: string }
 
@@ -36,6 +46,8 @@ function loadState<T>(key: string, fallback: T): T {
   }
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
+
 function App() {
   const [authenticated, setAuthenticated] = useState(() => localStorage.getItem('paynest-auth') === 'true')
   const [loginPassword, setLoginPassword] = useState('')
@@ -53,6 +65,8 @@ function App() {
   const [cashReceived, setCashReceived] = useState('')
   const [mpesaPhone, setMpesaPhone] = useState('')
   const [cardRef, setCardRef] = useState('')
+  const [payState, setPayState] = useState<PayState>('idle')
+  const [payError, setPayError] = useState('')
   const [receipt, setReceipt] = useState<Sale | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [draft, setDraft] = useState({ name: '', price: '', stock: '', category: 'Groceries' })
@@ -141,10 +155,12 @@ function App() {
     resetPaymentFields()
   }
 
-  const completeSale = () => {
+  // saleId is supplied by the M-Pesa flow so the reference Daraja showed on the
+  // phone matches the reference on the receipt.
+  const completeSale = (saleId?: string) => {
     if (!cart.length || !paymentOk) return
     const sale: Sale = {
-      id: `POS-${Date.now().toString().slice(-6)}`,
+      id: saleId ?? `POS-${Date.now().toString().slice(-6)}`,
       time: new Date().toISOString(),
       items: cart,
       subtotal,
@@ -162,6 +178,96 @@ function App() {
     setCart([])
     resetPaymentFields()
   }
+
+  // While an M-Pesa prompt is live the cart and payment method must not change
+  // underneath it — otherwise the sale completed by the poll would no longer
+  // match what was shown to the customer on the phone.
+  const payBusy = payState === 'sending' || payState === 'waiting'
+
+  const choosePayment = (method: PaymentMethod) => {
+    if (payBusy) return
+    setPayment(method)
+    setPayError('')
+    setPayState('idle')
+  }
+
+  const initiatePayment = async () => {
+    if (!cart.length || !mpesaOk || payBusy) return
+    const saleId = `POS-${Date.now().toString().slice(-6)}`
+    setPayError('')
+    setPayState('sending')
+    try {
+      const res = await fetch('/api/pay/initiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: total, phone: mpesaPhone, reference: saleId }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { checkoutRequestId?: string; error?: string }
+      if (!res.ok || !data.checkoutRequestId) {
+        setPayState('failed')
+        setPayError(data.error || 'Could not start the M-Pesa payment')
+        return
+      }
+
+      setPayState('waiting')
+
+      // Poll for the outcome instead of trusting the callback. The callback URL
+      // is public and unauthenticated, and may also simply never arrive; asking
+      // Safaricom directly by CheckoutRequestID cannot be spoofed either way.
+      // 20 attempts x 3s = 60s, matching how long an STK prompt stays open.
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        await sleep(3000)
+        let status: PayStatus | null = null
+        try {
+          const reply = await fetch(`/api/pay/status?checkoutRequestId=${encodeURIComponent(data.checkoutRequestId)}`)
+          status = (await reply.json().catch(() => null)) as PayStatus | null
+        } catch {
+          continue // transient network blip — keep polling
+        }
+
+        if (status?.resultCode === 0) {
+          setPayState('idle')
+          completeSale(saleId)
+          return
+        }
+        if (status?.settled) {
+          setPayState('failed')
+          setPayError(status.message || status.resultDesc || 'The payment did not go through')
+          return
+        }
+        if (status && status.ok === false && status.error) {
+          setPayState('failed')
+          setPayError(status.error)
+          return
+        }
+      }
+
+      setPayState('failed')
+      setPayError('Payment timed out — check the phone, then try again')
+    } catch {
+      setPayState('failed')
+      setPayError('Network error — could not reach the payment service')
+    }
+  }
+
+  const handlePay = () => {
+    if (payment === 'M-Pesa') {
+      void initiatePayment()
+      return
+    }
+    completeSale()
+  }
+
+  const payLabel =
+    payment !== 'M-Pesa'
+      ? `Complete ${payment} sale`
+      : payState === 'sending'
+        ? 'Sending prompt…'
+        : payState === 'waiting'
+          ? 'Check your phone…'
+          : payState === 'failed'
+            ? 'Retry M-Pesa payment'
+            : 'Send PIN prompt'
 
   const addProduct = (event: React.FormEvent) => {
     event.preventDefault()
@@ -275,7 +381,7 @@ function App() {
             </section>
 
             <aside className="cart-panel">
-              <div className="cart-heading"><div><span className="eyebrow">Current sale</span><h2>Cart · {cart.length}</h2></div><button onClick={clearCart} title="Clear cart" aria-label="Clear cart" disabled={!cart.length}><Trash2 size={17} /></button></div>
+              <div className="cart-heading"><div><span className="eyebrow">Current sale</span><h2>Cart · {cart.length}</h2></div><button onClick={clearCart} title="Clear cart" aria-label="Clear cart" disabled={!cart.length || payBusy}><Trash2 size={17} /></button></div>
               <label className="customer-select"><UserRound size={17} /><select aria-label="Customer" value={customer} onChange={(e) => setCustomer(e.target.value)}>{customerList.map((c) => <option key={c}>{c}</option>)}</select></label>
               <div className="cart-lines">
                 {cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={32} /><p>Scan or select products</p></div> : cart.map((item) => (
@@ -296,9 +402,9 @@ function App() {
               {cart.length > 0 && (
                 <>
                   <div className="payment-options">
-                    <button className={payment === 'Cash' ? 'payment active' : 'payment'} aria-pressed={payment === 'Cash'} onClick={() => setPayment('Cash')}><WalletCards size={15} /><span>Cash</span></button>
-                    <button className={payment === 'M-Pesa' ? 'payment active' : 'payment'} aria-pressed={payment === 'M-Pesa'} onClick={() => setPayment('M-Pesa')}><Smartphone size={15} /><span>M-Pesa</span></button>
-                    <button className={payment === 'Card' ? 'payment active' : 'payment'} aria-pressed={payment === 'Card'} onClick={() => setPayment('Card')}><CreditCard size={15} /><span>Card</span></button>
+                    <button className={payment === 'Cash' ? 'payment active' : 'payment'} aria-pressed={payment === 'Cash'} disabled={payBusy} onClick={() => choosePayment('Cash')}><WalletCards size={15} /><span>Cash</span></button>
+                    <button className={payment === 'M-Pesa' ? 'payment active' : 'payment'} aria-pressed={payment === 'M-Pesa'} disabled={payBusy} onClick={() => choosePayment('M-Pesa')}><Smartphone size={15} /><span>M-Pesa</span></button>
+                    <button className={payment === 'Card' ? 'payment active' : 'payment'} aria-pressed={payment === 'Card'} disabled={payBusy} onClick={() => choosePayment('Card')}><CreditCard size={15} /><span>Card</span></button>
                   </div>
                   {payment === 'Cash' && (
                     <label className="form-field">Amount received
@@ -319,7 +425,10 @@ function App() {
                     </label>
                   )}
                   {payment === 'Card' && cardRef.trim() !== '' && !cardOk && <p className="field-error">Enter the terminal reference (3+ characters)</p>}
-                  <button className="pay-button" disabled={!cart.length || !paymentOk} onClick={completeSale}>Complete {payment} sale</button>
+                  <button className="pay-button" disabled={!cart.length || !paymentOk || payBusy} onClick={handlePay}>{payLabel}</button>
+                  {payment === 'M-Pesa' && payState === 'waiting' && <p className="pay-status">Waiting for confirmation — keep this open…</p>}
+                  {payment === 'M-Pesa' && payState === 'sending' && <p className="pay-status">Requesting a prompt from M-Pesa…</p>}
+                  {payError && <p className="field-error">{payError}</p>}
                 </>
               )}
             </aside>

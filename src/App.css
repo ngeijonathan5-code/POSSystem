@@ -97,6 +97,10 @@
 .form-field { display: grid; gap: 6px; margin-top: 14px; color: #66756e; font-size: 12px; font-weight: 700; }
 .form-field input, .form-field select { height: 44px; border: 1px solid #dde5e0; border-radius: 8px; padding: 0 10px; background: #fff; color: #17211d; }
 .field-error { color: #b64a45; background: #fff2ef; border-radius: 8px; padding: 8px 10px; font-size: 12px; margin: 8px 0 0; }
+.payment:disabled { opacity: .5; cursor: not-allowed; }
+.pay-status { color: #2d7054; background: #edf5ef; border: 1px solid #cfe4d8; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 700; margin: 8px 0 0; text-align: center; animation: payPulse 1.6s ease-in-out infinite; }
+@keyframes payPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .pay-status { animation: none; } }
 .change-line { color: #1f4a39; background: #edf5ef; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 8px 0 0; display: flex; justify-content: space-between; }
 .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .add-grid .full { grid-column: 1 / -1; }
