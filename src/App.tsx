@@ -237,7 +237,7 @@ function App() {
       <main className="main">
         <header className="topbar">
           <button className="mobile-menu" aria-label="Open menu" onClick={() => setMobileNav(true)}><Menu size={20} /></button>
-          <div><span className="eyebrow">Nairobi Main Store</span><h1>{view}</h1></div>
+          <div><span className="eyebrow">Ngei and Sons Main Store</span><h1>{view}</h1></div>
           <div className="top-actions">
             {lowStockCount > 0 && (
               <button className="icon-button" title={`${lowStockCount} low-stock items — view products`} aria-label={`${lowStockCount} low-stock items`} onClick={() => setView('Products')}>{lowStockCount}</button>
