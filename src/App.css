@@ -1,0 +1,93 @@
+.app-shell { min-height: 100vh; display: grid; grid-template-columns: 230px minmax(0, 1fr); background: #f4f6f3; }
+.sidebar { background: #17372d; color: #fff; padding: 24px 16px 18px; display: flex; flex-direction: column; position: relative; z-index: 30; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 25px; }
+.brand-mark { width: 38px; height: 38px; border-radius: 11px; background: #a7df72; color: #17372d; display: grid; place-items: center; font: 800 20px 'Manrope'; }
+.brand strong, .brand span { display: block; }
+.brand strong { font-family: 'Manrope'; font-size: 17px; }
+.brand span { color: #a9beb4; font-size: 12px; margin-top: 2px; }
+.sidebar nav { display: grid; gap: 5px; }
+.nav-item { border: 0; background: transparent; color: #bdd0c7; width: 100%; height: 43px; border-radius: 9px; display: flex; align-items: center; gap: 11px; padding: 0 12px; text-align: left; }
+.nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+.nav-item.active { background: #fff; color: #17372d; font-weight: 700; }
+.store-status { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); padding: 18px 8px 0; color: #c7d5cf; font-size: 13px; }
+.status-dot { display: inline-block; width: 8px; height: 8px; background: #77dc90; border-radius: 50%; margin-right: 8px; box-shadow: 0 0 0 3px rgba(119,220,144,.12); }
+.main { min-width: 0; height: 100vh; overflow: hidden; }
+.topbar { height: 82px; background: #fff; border-bottom: 1px solid #e5ebe6; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+.topbar h1 { font-family: 'Manrope'; margin: 3px 0 0; font-size: 24px; letter-spacing: -.5px; }
+.eyebrow { color: #87948e; text-transform: uppercase; letter-spacing: 1.2px; font-size: 10px; font-weight: 700; }
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.icon-button, .mobile-menu { width: 38px; height: 38px; border: 1px solid #dde5e0; background: #fff; border-radius: 50%; color: #53615b; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; background: #ddebd3; color: #17372d; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+.mobile-menu { display: none; }
+.pos-layout { height: calc(100vh - 82px); display: grid; grid-template-columns: minmax(0,1fr) 350px; }
+.catalog { padding: 20px 24px 24px; overflow: auto; }
+.catalog-toolbar { display: flex; gap: 10px; margin-bottom: 16px; }
+.search-box { height: 44px; flex: 1; background: #fff; border: 1px solid #dde5e0; border-radius: 9px; display: flex; align-items: center; padding: 0 12px; gap: 8px; color: #8b9892; }
+.search-box input { border: 0; outline: 0; flex: 1; color: #17211d; min-width: 0; }
+.catalog-toolbar select { width: 150px; border: 1px solid #dde5e0; border-radius: 9px; background: #fff; color: #53615b; padding: 0 10px; }
+.product-grid { display: grid; grid-template-columns: repeat(4, minmax(130px,1fr)); gap: 12px; }
+.product-card { min-height: 175px; border: 1px solid #e1e7e3; background: #fff; border-radius: 12px; padding: 14px; text-align: left; display: flex; flex-direction: column; color: #17211d; transition: .15s; }
+.product-card:hover { transform: translateY(-2px); border-color: #93b9a5; box-shadow: 0 8px 22px rgba(23,55,45,.08); }
+.product-icon { width: 42px; height: 42px; border-radius: 10px; background: #edf4ea; color: #52745f; display: grid; place-items: center; margin-bottom: 12px; }
+.product-name { font-weight: 700; line-height: 1.25; min-height: 40px; }
+.product-meta { color: #89958f; font-size: 11px; margin: 5px 0 8px; }
+.product-card strong { margin-top: auto; color: #1f4a39; }
+.cart-panel { background: #fff; border-left: 1px solid #e5ebe7; padding: 20px; display: flex; flex-direction: column; min-height: 0; }
+.cart-heading { display: flex; justify-content: space-between; align-items: center; }
+.cart-heading h2 { margin: 3px 0 0; font: 700 18px 'Manrope'; }
+.cart-heading button { border: 0; background: #f2f5f3; width: 34px; height: 34px; border-radius: 8px; color: #738078; }
+.customer-select { margin: 14px 0 10px; height: 42px; border: 1px solid #e1e7e3; border-radius: 9px; background: #fafbfa; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: #53615b; }
+.customer-select span { flex: 1; text-align: left; }
+.cart-lines { flex: 1; overflow: auto; min-height: 120px; }
+.empty-cart { height: 100%; display: grid; place-content: center; text-align: center; color: #a3ada7; }
+.empty-cart p { margin: 8px 0 0; font-size: 13px; }
+.cart-line { display: grid; grid-template-columns: 34px 1fr auto; gap: 9px; align-items: center; border-bottom: 1px solid #eef1ef; padding: 10px 0; }
+.line-thumb { width: 34px; height: 34px; border-radius: 8px; background: #edf4ea; display: grid; place-items: center; color: #52745f; }
+.line-name strong, .line-name span { display: block; }
+.line-name strong { font-size: 12px; }
+.line-name span { color: #89958f; font-size: 11px; margin-top: 3px; }
+.quantity { display: flex; align-items: center; gap: 6px; }
+.quantity button { width: 24px; height: 24px; border-radius: 6px; border: 1px solid #dde5e0; background: #fff; display: grid; place-items: center; }
+.quantity span { min-width: 16px; text-align: center; font-size: 12px; font-weight: 700; }
+.totals { border-top: 1px solid #e5ebe7; padding-top: 12px; }
+.totals > div { display: flex; justify-content: space-between; font-size: 12px; color: #718079; padding: 4px 0; }
+.totals strong { color: #2c3b34; }
+.totals .grand-total { border-top: 1px dashed #dde5e0; margin-top: 8px; padding-top: 12px; font-size: 16px; color: #17211d; }
+.grand-total strong { font: 700 20px 'Manrope'; color: #17372d; }
+.pay-button { width: 100%; height: 48px; border: 0; border-radius: 9px; background: #1f4a39; color: #fff; font-weight: 700; margin-top: 12px; }
+.pay-button:disabled { background: #ccd5d0; cursor: not-allowed; }
+.overview { height: calc(100vh - 82px); overflow: auto; padding: 20px 24px; }
+.metric-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+.metric-card { background: #fff; border: 1px solid #e2e8e4; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; }
+.metric-card span { color: #84918a; font-size: 12px; }
+.metric-card strong { font: 700 22px 'Manrope'; margin: 10px 0 7px; }
+.metric-card small { color: #4c9b68; }
+.data-panel { background: #fff; border: 1px solid #e2e8e4; border-radius: 12px; margin-top: 14px; padding: 18px; }
+.data-heading { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; }
+.data-heading h2 { font: 700 18px 'Manrope'; margin: 3px 0 0; }
+.data-heading button { height: 38px; border: 0; border-radius: 8px; background: #1f4a39; color: #fff; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+.data-row { min-height: 58px; border-top: 1px solid #edf1ee; display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; }
+.row-icon { width: 34px; height: 34px; border-radius: 8px; background: #edf4ea; display: grid; place-items: center; color: #52745f; }
+.data-row strong { font-size: 13px; }
+.data-row span { display: block; color: #89958f; font-size: 11px; margin-top: 3px; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(10,28,21,.38); backdrop-filter: blur(4px); display: grid; place-items: center; }
+.checkout-modal, .receipt-modal { width: min(430px, calc(100vw - 32px)); background: #fff; border-radius: 15px; padding: 24px; position: relative; }
+.modal-close { position: absolute; right: 14px; top: 14px; border: 0; background: #f1f4f2; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+.checkout-modal h2 { font: 700 30px 'Manrope'; margin: 4px 0 18px; }
+.payment-options { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.payment { height: 82px; border: 1px solid #dde5e0; background: #fff; border-radius: 10px; display: grid; place-content: center; gap: 7px; color: #66756e; }
+.payment.active { border-color: #2d7054; background: #edf5ef; color: #1f4a39; }
+.form-field { display: grid; gap: 6px; margin-top: 14px; color: #66756e; font-size: 12px; }
+.form-field input { height: 44px; border: 1px solid #dde5e0; border-radius: 8px; padding: 0 10px; }
+.receipt-modal { max-width: 360px; }
+.receipt-head { display: flex; align-items: center; justify-content: center; gap: 9px; border-bottom: 1px dashed #ccd5d0; padding-bottom: 12px; }
+.receipt-head .brand-mark { width: 32px; height: 32px; }
+.receipt-modal p { text-align: center; color: #66756e; font-size: 12px; }
+.receipt-line, .receipt-total { display: flex; justify-content: space-between; font-size: 12px; padding: 7px 0; }
+.receipt-total { border-top: 1px dashed #ccd5d0; margin-top: 8px; font-size: 16px; }
+.receipt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.receipt-actions button { height: 42px; border-radius: 8px; border: 1px solid #dde5e0; background: #fff; }
+.receipt-actions button:last-child { background: #1f4a39; color: #fff; border: 0; display: flex; align-items: center; justify-content: center; gap: 7px; }
+@media (max-width: 980px) { .app-shell { grid-template-columns: 72px minmax(0,1fr); } .sidebar { padding-inline: 10px; } .brand { justify-content: center; padding-inline: 0; } .brand div:last-child, .nav-item span, .store-status { display: none; } .nav-item { justify-content: center; padding: 0; } .product-grid { grid-template-columns: repeat(3,minmax(130px,1fr)); } }
+@media (max-width: 720px) { .app-shell { grid-template-columns: 1fr; } .sidebar { position: fixed; inset: 0 auto 0 0; width: 230px; transform: translateX(-100%); transition: .2s; } .sidebar.open { transform: translateX(0); } .brand div:last-child, .nav-item span, .store-status { display: block; } .nav-item { justify-content: flex-start; padding: 0 12px; } .main { height: 100vh; } .mobile-menu { display: grid; place-items: center; } .topbar { height: 70px; padding: 0 14px; } .topbar h1 { font-size: 19px; } .top-actions .icon-button { display: none; } .pos-layout { height: calc(100vh - 70px); grid-template-columns: 1fr; } .catalog { padding: 12px; } .cart-panel { position: fixed; left: 0; right: 0; bottom: 0; height: 330px; z-index: 20; border-top: 1px solid #dde5e0; box-shadow: 0 -10px 30px rgba(23,55,45,.12); } .catalog { padding-bottom: 350px; } .product-grid { grid-template-columns: repeat(2,minmax(130px,1fr)); } .metric-grid { grid-template-columns: repeat(2,1fr); } .overview { height: calc(100vh - 70px); } }
+@media print { .app-shell, .modal-backdrop { display: none; } body { background: #fff; } }
