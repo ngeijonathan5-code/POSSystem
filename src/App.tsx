@@ -50,7 +50,6 @@ function App() {
   const [category, setCategory] = useState('All categories')
   const [payment, setPayment] = useState<PaymentMethod>('Cash')
   const [customer, setCustomer] = useState('Walk-in customer')
-  const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
   const [mpesaPhone, setMpesaPhone] = useState('')
   const [cardRef, setCardRef] = useState('')
@@ -131,11 +130,15 @@ function App() {
   const paymentOk = payment === 'Cash' ? cashOk : payment === 'M-Pesa' ? mpesaOk : cardOk
   const change = cashOk ? received - total : 0
 
-  const openCheckout = () => {
+  const resetPaymentFields = () => {
     setCashReceived('')
     setMpesaPhone('')
     setCardRef('')
-    setCheckoutOpen(true)
+  }
+
+  const clearCart = () => {
+    setCart([])
+    resetPaymentFields()
   }
 
   const completeSale = () => {
@@ -157,7 +160,7 @@ function App() {
     setSales((prev) => [sale, ...prev])
     setReceipt(sale)
     setCart([])
-    setCheckoutOpen(false)
+    resetPaymentFields()
   }
 
   const addProduct = (event: React.FormEvent) => {
@@ -272,7 +275,7 @@ function App() {
             </section>
 
             <aside className="cart-panel">
-              <div className="cart-heading"><div><span className="eyebrow">Current sale</span><h2>Cart · {cart.length}</h2></div><button onClick={() => setCart([])} title="Clear cart" aria-label="Clear cart" disabled={!cart.length}><Trash2 size={17} /></button></div>
+              <div className="cart-heading"><div><span className="eyebrow">Current sale</span><h2>Cart · {cart.length}</h2></div><button onClick={clearCart} title="Clear cart" aria-label="Clear cart" disabled={!cart.length}><Trash2 size={17} /></button></div>
               <label className="customer-select"><UserRound size={17} /><select aria-label="Customer" value={customer} onChange={(e) => setCustomer(e.target.value)}>{customerList.map((c) => <option key={c}>{c}</option>)}</select></label>
               <div className="cart-lines">
                 {cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={32} /><p>Scan or select products</p></div> : cart.map((item) => (
@@ -290,47 +293,41 @@ function App() {
                 <div><span>VAT (16%)</span><strong>{currency.format(tax)}</strong></div>
                 <div className="grand-total"><span>Total</span><strong>{currency.format(total)}</strong></div>
               </div>
-              <button className="pay-button" disabled={!cart.length} onClick={openCheckout}>Charge {currency.format(total)}</button>
+              {cart.length > 0 && (
+                <>
+                  <div className="payment-options">
+                    <button className={payment === 'Cash' ? 'payment active' : 'payment'} aria-pressed={payment === 'Cash'} onClick={() => setPayment('Cash')}><WalletCards size={15} /><span>Cash</span></button>
+                    <button className={payment === 'M-Pesa' ? 'payment active' : 'payment'} aria-pressed={payment === 'M-Pesa'} onClick={() => setPayment('M-Pesa')}><Smartphone size={15} /><span>M-Pesa</span></button>
+                    <button className={payment === 'Card' ? 'payment active' : 'payment'} aria-pressed={payment === 'Card'} onClick={() => setPayment('Card')}><CreditCard size={15} /><span>Card</span></button>
+                  </div>
+                  {payment === 'Cash' && (
+                    <label className="form-field">Amount received
+                      <input inputMode="decimal" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} placeholder={String(total)} />
+                    </label>
+                  )}
+                  {payment === 'Cash' && cashReceived.trim() !== '' && !cashOk && <p className="field-error">Amount received is less than the total</p>}
+                  {payment === 'Cash' && cashOk && <p className="change-line"><span>Change due</span><strong>{currency.format(change)}</strong></p>}
+                  {payment === 'M-Pesa' && (
+                    <label className="form-field">M-Pesa phone
+                      <input inputMode="tel" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} placeholder="0712 345 678" />
+                    </label>
+                  )}
+                  {payment === 'M-Pesa' && mpesaPhone.trim() !== '' && !mpesaOk && <p className="field-error">Enter a valid Safaricom number, e.g. 0712 345 678</p>}
+                  {payment === 'Card' && (
+                    <label className="form-field">Terminal reference
+                      <input value={cardRef} onChange={(e) => setCardRef(e.target.value)} placeholder="Card transaction ID" />
+                    </label>
+                  )}
+                  {payment === 'Card' && cardRef.trim() !== '' && !cardOk && <p className="field-error">Enter the terminal reference (3+ characters)</p>}
+                  <button className="pay-button" disabled={!cart.length || !paymentOk} onClick={completeSale}>Complete {payment} sale</button>
+                </>
+              )}
             </aside>
           </div>
         )}
 
         {view !== 'Point of Sale' && <OverviewView view={view} products={products} sales={sales} onAddProduct={() => setAddOpen(true)} />}
       </main>
-
-      {checkoutOpen && (
-        <div className="modal-backdrop checkout-backdrop" onMouseDown={() => setCheckoutOpen(false)}>
-          <div className="checkout-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <button className="modal-close" aria-label="Close payment" onClick={() => setCheckoutOpen(false)}><X size={18} /></button>
-            <span className="eyebrow">Payment</span><h2>{currency.format(total)}</h2>
-            <div className="payment-options">
-              <button className={payment === 'Cash' ? 'payment active' : 'payment'} aria-pressed={payment === 'Cash'} onClick={() => setPayment('Cash')}><WalletCards size={22} /><span>Cash</span></button>
-              <button className={payment === 'M-Pesa' ? 'payment active' : 'payment'} aria-pressed={payment === 'M-Pesa'} onClick={() => setPayment('M-Pesa')}><Smartphone size={22} /><span>M-Pesa</span></button>
-              <button className={payment === 'Card' ? 'payment active' : 'payment'} aria-pressed={payment === 'Card'} onClick={() => setPayment('Card')}><CreditCard size={22} /><span>Card</span></button>
-            </div>
-            {payment === 'Cash' && (
-              <label className="form-field">Amount received
-                <input inputMode="decimal" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} placeholder={String(total)} />
-              </label>
-            )}
-            {payment === 'Cash' && cashReceived.trim() !== '' && !cashOk && <p className="field-error">Amount received is less than the total</p>}
-            {payment === 'Cash' && cashOk && <p className="change-line"><span>Change due</span><strong>{currency.format(change)}</strong></p>}
-            {payment === 'M-Pesa' && (
-              <label className="form-field">M-Pesa phone
-                <input inputMode="tel" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} placeholder="0712 345 678" />
-              </label>
-            )}
-            {payment === 'M-Pesa' && mpesaPhone.trim() !== '' && !mpesaOk && <p className="field-error">Enter a valid Safaricom number, e.g. 0712 345 678</p>}
-            {payment === 'Card' && (
-              <label className="form-field">Terminal reference
-                <input value={cardRef} onChange={(e) => setCardRef(e.target.value)} placeholder="Card transaction ID" />
-              </label>
-            )}
-            {payment === 'Card' && cardRef.trim() !== '' && !cardOk && <p className="field-error">Enter the terminal reference (3+ characters)</p>}
-            <button className="pay-button" disabled={!paymentOk} onClick={completeSale}>Complete {payment} sale</button>
-          </div>
-        </div>
-      )}
 
       {addOpen && (
         <div className="modal-backdrop checkout-backdrop" onMouseDown={() => setAddOpen(false)}>
