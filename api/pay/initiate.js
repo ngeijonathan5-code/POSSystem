@@ -21,6 +21,11 @@ import {
 const MIN_AMOUNT = 1
 const MAX_AMOUNT = 250000
 
+// Safaricom caps AccountReference at 12 characters and TransactionDesc at 13;
+// longer values are rejected outright with error 1025.
+const pick = (value, fallback, max) =>
+  String(value || fallback).replace(/\s+/g, ' ').trim().slice(0, max)
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
@@ -30,7 +35,6 @@ export default async function handler(req, res) {
   const body = await readJson(req)
   const amount = Math.round(Number(body.amount))
   const msisdn = normaliseMsisdn(body.phone)
-  const reference = String(body.reference || 'Paynest').replace(/\s+/g, '').slice(0, 12)
 
   // Validate before checking configuration so a genuinely bad request always
   // gets its real 400 rather than being masked by a server misconfiguration.
@@ -53,6 +57,13 @@ export default async function handler(req, res) {
   const ts = timestamp()
   const sc = shortcode()
 
+  // The payee NAME on the prompt is the paybill's registered name and is not an
+  // API field — sandbox 174379 is Safaricom's own test paybill, so it renders
+  // theirs. These two lines are the parts Daraja lets us set, and together they
+  // carry the store name (12 and 13 characters is all Daraja allows).
+  const accountReference = pick(process.env.DARAJA_ACCOUNT_REFERENCE, 'NGEI SONS', 12)
+  const transactionDesc = pick(process.env.DARAJA_TRANSACTION_DESC, 'MAIN STORE', 13)
+
   const { status, data } = await daraja('/mpesa/stkpush/v1/processrequest', {
     BusinessShortCode: sc,
     Password: password(ts),
@@ -65,8 +76,8 @@ export default async function handler(req, res) {
     PartyB: sc,
     PhoneNumber: msisdn,
     CallBackURL: callbackUrl(),
-    AccountReference: reference,
-    TransactionDesc: 'Paynest POS',
+    AccountReference: accountReference,
+    TransactionDesc: transactionDesc,
   })
 
   // Daraja answers ResponseCode "0" when it has queued the prompt.

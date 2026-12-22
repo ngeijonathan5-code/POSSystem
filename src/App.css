@@ -45,14 +45,17 @@
 .product-meta { color: #89958f; font-size: 11px; margin: 5px 0 8px; }
 .product-meta.out { color: #c92a2a; font-weight: 700; }
 .product-card strong { margin-top: auto; color: #1f4a39; }
-.cart-panel { background: #fff; border-left: 1px solid #e5ebe7; padding: 20px; display: flex; flex-direction: column; min-height: 0; }
+.cart-panel { background: #fff; border-left: 1px solid #e5ebe7; padding: 20px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
 .cart-heading { display: flex; justify-content: space-between; align-items: center; }
 .cart-heading h2 { margin: 3px 0 0; font: 700 18px 'Manrope'; }
 .cart-heading button { border: 0; background: #f2f5f3; width: 34px; height: 34px; border-radius: 8px; color: #738078; }
 .cart-heading button:disabled { opacity: .4; cursor: default; }
 .customer-select { margin: 14px 0 10px; height: 42px; border: 1px solid #e1e7e3; border-radius: 9px; background: #fafbfa; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: #53615b; }
-.customer-select select { flex: 1; border: 0; background: transparent; outline: none; color: #53615b; font: inherit; min-width: 0; }
-.cart-lines { flex: 1; overflow: auto; min-height: 120px; }
+.customer-select select, .customer-select input { flex: 1; border: 0; background: transparent; outline: none; color: #53615b; font: inherit; min-width: 0; }
+.customer-select input::placeholder { color: #9aa7a1; }
+/* Sits low so the payment block below it always fits in view; the panel itself
+   scrolls as a safety net for short screens. */
+.cart-lines { flex: 1; overflow: auto; min-height: 72px; }
 .empty-cart { height: 100%; display: grid; place-content: center; text-align: center; color: #a3ada7; }
 .empty-cart p { margin: 8px 0 0; font-size: 13px; }
 .cart-line { display: grid; grid-template-columns: 34px 1fr auto; gap: 9px; align-items: center; border-bottom: 1px solid #eef1ef; padding: 10px 0; }
@@ -76,6 +79,17 @@
 .metric-card span { color: #84918a; font-size: 12px; }
 .metric-card strong { font: 700 22px 'Manrope'; margin: 10px 0 7px; }
 .metric-card small { color: #4c9b68; }
+
+/* Cards are <button>s so a figure can be opened to reveal its records. */
+button.metric-card { font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.metric-card.clickable:hover { border-color: #b9d3c4; box-shadow: 0 6px 18px rgba(23,55,45,.08); transform: translateY(-1px); }
+.metric-card:disabled { cursor: default; opacity: 1; }
+.metric-card:focus-visible { outline: 2px solid #4c9b68; outline-offset: 2px; }
+
+/* Drill-down opened by clicking a metric card. */
+.detail-modal { width: min(520px, calc(100vw - 32px)); }
+.detail-modal .data-table { max-height: 55vh; overflow-y: auto; }
+.detail-modal .data-heading button { height: 34px; width: 34px; padding: 0; justify-content: center; background: #f2f5f3; color: #738078; }
 .data-panel { background: #fff; border: 1px solid #e2e8e4; border-radius: 12px; margin-top: 14px; padding: 18px; }
 .data-heading { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; }
 .data-heading h2 { font: 700 18px 'Manrope'; margin: 3px 0 0; }

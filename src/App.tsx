@@ -17,10 +17,11 @@ type PayStatus = {
   resultCode?: number | null
   resultDesc?: string | null
   message?: string | null
+  mpesaReceipt?: string | null
   error?: string
 }
 type View = 'Dashboard' | 'Point of Sale' | 'Products' | 'Customers' | 'Suppliers' | 'Staff' | 'Reports'
-type Sale = { id: string; time: string; items: CartItem[]; subtotal: number; tax: number; total: number; payment: PaymentMethod; customer: string }
+type Sale = { id: string; time: string; items: CartItem[]; subtotal: number; tax: number; total: number; payment: PaymentMethod; customer: string; phone?: string; mpesaReceipt?: string }
 
 const initialProducts: Product[] = [
   { id: 1, name: 'Unga wa Dola 2kg', sku: 'FL-001', price: 180, stock: 42, category: 'Groceries' },
@@ -34,6 +35,9 @@ const initialProducts: Product[] = [
 ]
 
 const customerList = ['Walk-in customer', 'Esther Wanjiku', 'Kamau Stores', 'Achieng Retail']
+
+// Shown at the top of every receipt. Mirrors the name sent on the M-Pesa prompt.
+const STORE_NAME = 'NGEI & SONS MAIN STORE'
 
 const currency = new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', maximumFractionDigits: 0 })
 
@@ -157,7 +161,7 @@ function App() {
 
   // saleId is supplied by the M-Pesa flow so the reference Daraja showed on the
   // phone matches the reference on the receipt.
-  const completeSale = (saleId?: string) => {
+  const completeSale = (saleId?: string, phone?: string, mpesaReceipt?: string | null) => {
     if (!cart.length || !paymentOk) return
     const sale: Sale = {
       id: saleId ?? `POS-${Date.now().toString().slice(-6)}`,
@@ -167,7 +171,12 @@ function App() {
       tax,
       total,
       payment,
-      customer,
+      customer: customer.trim() || 'Walk-in customer',
+      // The customer field may default to "Walk-in customer", so the number the
+      // money actually came from is the only real record of who paid.
+      phone: phone || undefined,
+      // The M-Pesa receipt, when Safaricom's callback delivered it in time.
+      mpesaReceipt: mpesaReceipt || undefined,
     }
     setProducts((items) => items.map((item) => {
       const sold = cart.find((line) => line.id === item.id)
@@ -227,7 +236,11 @@ function App() {
 
         if (status?.resultCode === 0) {
           setPayState('idle')
-          completeSale(saleId)
+          completeSale(saleId, mpesaPhone, status.mpesaReceipt)
+          // The receipt number rides in on the callback, which can arrive a beat
+          // after the query already reports success. The sale is finished either
+          // way — this only tops up the code that gets printed.
+          if (!status.mpesaReceipt) void backfillReceipt(saleId, data.checkoutRequestId)
           return
         }
         if (status?.settled) {
@@ -247,6 +260,27 @@ function App() {
     } catch {
       setPayState('failed')
       setPayError('Network error — could not reach the payment service')
+    }
+  }
+
+  // Runs after the sale completes, in the background, so the receipt can appear
+  // immediately and the M-Pesa transaction code fill in once Safaricom's
+  // callback has been stored. Never blocks or fails the completed sale.
+  const backfillReceipt = async (saleId: string, checkoutRequestId: string) => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await sleep(1200)
+      try {
+        const reply = await fetch(`/api/pay/status?checkoutRequestId=${encodeURIComponent(checkoutRequestId)}`)
+        const s = (await reply.json().catch(() => null)) as PayStatus | null
+        const code = s?.mpesaReceipt
+        if (code) {
+          setSales((prev) => prev.map((sale) => (sale.id === saleId ? { ...sale, mpesaReceipt: code } : sale)))
+          setReceipt((prev) => (prev && prev.id === saleId ? { ...prev, mpesaReceipt: code } : prev))
+          return
+        }
+      } catch {
+        // Transient network blip — keep trying.
+      }
     }
   }
 
@@ -382,7 +416,7 @@ function App() {
 
             <aside className="cart-panel">
               <div className="cart-heading"><div><span className="eyebrow">Current sale</span><h2>Cart · {cart.length}</h2></div><button onClick={clearCart} title="Clear cart" aria-label="Clear cart" disabled={!cart.length || payBusy}><Trash2 size={17} /></button></div>
-              <label className="customer-select"><UserRound size={17} /><select aria-label="Customer" value={customer} onChange={(e) => setCustomer(e.target.value)}>{customerList.map((c) => <option key={c}>{c}</option>)}</select></label>
+              <label className="customer-select"><UserRound size={17} /><input list="customer-options" aria-label="Customer" value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Walk-in customer" /><datalist id="customer-options">{customerList.map((c) => <option key={c} value={c} />)}</datalist></label>
               <div className="cart-lines">
                 {cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={32} /><p>Scan or select products</p></div> : cart.map((item) => (
                   <div className="cart-line" key={item.id}>
@@ -467,15 +501,17 @@ function App() {
       {receipt && (
         <div className="modal-backdrop receipt-backdrop" onMouseDown={() => setReceipt(null)}>
           <div className="receipt-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="receipt-head"><div className="brand-mark">P</div><strong>PAYNEST POS</strong></div>
+            <div className="receipt-head"><div className="brand-mark">{STORE_NAME.charAt(0)}</div><strong>{STORE_NAME}</strong></div>
             <p>Receipt {receipt.id}</p>
             <p>{new Date(receipt.time).toLocaleString('en-KE')}</p>
-            <p>Customer: {receipt.customer}</p>
+            <div className="receipt-line"><span>Customer</span><strong>{receipt.customer}</strong></div>
+            <div className="receipt-line"><span>Phone</span><strong>{receipt.phone || '—'}</strong></div>
             {receipt.items.map((item) => <div className="receipt-line" key={item.id}><span>{item.quantity} × {item.name}</span><strong>{currency.format(item.price * item.quantity)}</strong></div>)}
             <div className="receipt-line"><span>Subtotal</span><strong>{currency.format(receipt.subtotal)}</strong></div>
             <div className="receipt-line"><span>VAT (16%)</span><strong>{currency.format(receipt.tax)}</strong></div>
             <div className="receipt-total"><span>Total</span><strong>{currency.format(receipt.total)}</strong></div>
             <div className="receipt-line"><span>Paid by</span><strong>{receipt.payment}</strong></div>
+            {receipt.mpesaReceipt && <div className="receipt-line"><span>Transaction</span><strong>{receipt.mpesaReceipt}</strong></div>}
             <div className="receipt-actions"><button onClick={() => setReceipt(null)}>Close</button><button onClick={() => window.print()}><Printer size={16} /> Print</button></div>
           </div>
         </div>
@@ -484,6 +520,11 @@ function App() {
   )
 }
 
+// A metric card that can be opened shows the records behind its figure.
+type DetailRow = { name: string; detail: string; extra: string }
+type DetailPanel = { title: string; rows: DetailRow[] }
+type Card = { label: string; value: string; trend: string; detail?: DetailPanel }
+
 function OverviewView({ view, products, sales, onAddProduct }: { view: View; products: Product[]; sales: Sale[]; onAddProduct: () => void }) {
   // oxlint-disable-next-line react/purity -- day boundary is display-only; client-only app, no SSR mismatch
   const startOfToday = new Date()
@@ -491,53 +532,34 @@ function OverviewView({ view, products, sales, onAddProduct }: { view: View; pro
   const todays = sales.filter((s) => new Date(s.time) >= startOfToday)
   const revenue = todays.reduce((sum, s) => sum + s.total, 0)
   const byMethod = (method: PaymentMethod) => todays.filter((s) => s.payment === method).reduce((sum, s) => sum + s.total, 0)
-  const lowStock = products.filter((p) => p.stock < 20).length
+  const lowStockList = products.filter((p) => p.stock < 20)
+  const lowStock = lowStockList.length
   const inventory = products.reduce((sum, p) => sum + p.price * p.stock, 0)
 
-  const cards: { label: string; value: string; trend: string }[] =
-    view === 'Dashboard'
-      ? [
-          { label: "Today's sales", value: currency.format(revenue), trend: `${todays.length} transaction${todays.length === 1 ? '' : 's'}` },
-          { label: 'Transactions', value: String(todays.length), trend: 'Today' },
-          { label: 'Low stock', value: `${lowStock} items`, trend: lowStock ? 'Needs review' : 'All good' },
-          { label: 'Inventory value', value: currency.format(inventory), trend: 'At cost' },
-        ]
-      : view === 'Products'
-        ? [
-            { label: 'Total products', value: String(products.length), trend: 'Active' },
-            { label: 'Low stock', value: String(lowStock), trend: 'Review' },
-            { label: 'Inventory value', value: currency.format(inventory), trend: 'At cost' },
-            { label: 'Categories', value: String(new Set(products.map((p) => p.category)).size), trend: 'Active' },
-          ]
-        : view === 'Reports'
-          ? [
-              { label: 'Revenue today', value: currency.format(revenue), trend: `${todays.length} sales` },
-              { label: 'Cash', value: currency.format(byMethod('Cash')), trend: 'Paid in cash' },
-              { label: 'M-Pesa', value: currency.format(byMethod('M-Pesa')), trend: 'Mobile money' },
-              { label: 'Card', value: currency.format(byMethod('Card')), trend: 'Card terminal' },
-            ]
-          : view === 'Customers'
-            ? [
-                { label: 'Customers', value: '3', trend: 'Saved' },
-                { label: 'New this month', value: '1', trend: '+1 vs last' },
-                { label: 'Average spend', value: currency.format(24100), trend: 'Lifetime' },
-                { label: 'Walk-ins today', value: String(todays.filter((s) => s.customer === 'Walk-in customer').length), trend: 'Today' },
-              ]
-            : view === 'Suppliers'
-              ? [
-                  { label: 'Suppliers', value: '3', trend: 'Active' },
-                  { label: 'Open orders', value: '2', trend: 'In transit' },
-                  { label: 'Pending deliveries', value: '1', trend: 'This week' },
-                  { label: 'On-time rate', value: '94%', trend: 'Last 30 days' },
-                ]
-              : [
-                  { label: 'Staff on duty', value: '2', trend: 'Today' },
-                  { label: 'Cashiers', value: '2', trend: 'Shifts' },
-                  { label: 'Admins', value: '1', trend: 'Full access' },
-                  { label: 'Sales this shift', value: String(todays.length), trend: 'Today' },
-                ]
+  // Opening a metric card reveals the records that make up the number.
+  const [cardDetail, setCardDetail] = useState<DetailPanel | null>(null)
 
-  const sampleRows: Record<string, { name: string; detail: string; extra: string }[]> = {
+  const saleRow = (s: Sale): DetailRow => ({
+    name: s.id,
+    detail: `${s.customer}${s.phone ? ` · ${s.phone}` : ''} · ${s.payment}`,
+    extra: currency.format(s.total),
+  })
+  const productRow = (p: Product): DetailRow => ({
+    name: p.name,
+    detail: `${p.sku} · ${p.stock} in stock`,
+    extra: currency.format(p.price * p.stock),
+  })
+  const byValue = [...products].sort((a, b) => b.price * b.stock - a.price * a.stock).map(productRow)
+  const categories: DetailRow[] = [...new Set(products.map((p) => p.category))].map((cat) => {
+    const inCat = products.filter((p) => p.category === cat)
+    return {
+      name: cat,
+      detail: `${inCat.length} product${inCat.length === 1 ? '' : 's'}`,
+      extra: currency.format(inCat.reduce((sum, p) => sum + p.price * p.stock, 0)),
+    }
+  })
+
+  const sampleRows: Record<string, DetailRow[]> = {
     Customers: [
       { name: 'Esther Wanjiku', detail: '0712 345 678 · Regular', extra: currency.format(8450) },
       { name: 'Kamau Stores', detail: '0722 118 904 · Wholesale', extra: currency.format(41200) },
@@ -555,13 +577,58 @@ function OverviewView({ view, products, sales, onAddProduct }: { view: View; pro
     ],
   }
 
+  const cards: Card[] =
+    view === 'Dashboard'
+      ? [
+          { label: "Today's sales", value: currency.format(revenue), trend: `${todays.length} transaction${todays.length === 1 ? '' : 's'}`, detail: { title: "Today's sales", rows: todays.map(saleRow) } },
+          { label: 'Transactions', value: String(todays.length), trend: 'Today', detail: { title: 'Transactions today', rows: todays.map(saleRow) } },
+          { label: 'Low stock', value: `${lowStock} items`, trend: lowStock ? 'Needs review' : 'All good', detail: { title: 'Low stock items', rows: lowStockList.map(productRow) } },
+          { label: 'Inventory value', value: currency.format(inventory), trend: 'At cost', detail: { title: 'Inventory value by product', rows: byValue } },
+        ]
+      : view === 'Products'
+        ? [
+            { label: 'Total products', value: String(products.length), trend: 'Active', detail: { title: 'All products', rows: products.map(productRow) } },
+            { label: 'Low stock', value: String(lowStock), trend: 'Review', detail: { title: 'Low stock items', rows: lowStockList.map(productRow) } },
+            { label: 'Inventory value', value: currency.format(inventory), trend: 'At cost', detail: { title: 'Inventory value by product', rows: byValue } },
+            { label: 'Categories', value: String(categories.length), trend: 'Active', detail: { title: 'Categories', rows: categories } },
+          ]
+        : view === 'Reports'
+          ? [
+              { label: 'Revenue today', value: currency.format(revenue), trend: `${todays.length} sales`, detail: { title: 'Sales today', rows: todays.map(saleRow) } },
+              { label: 'Cash', value: currency.format(byMethod('Cash')), trend: 'Paid in cash', detail: { title: 'Cash sales today', rows: todays.filter((s) => s.payment === 'Cash').map(saleRow) } },
+              { label: 'M-Pesa', value: currency.format(byMethod('M-Pesa')), trend: 'Mobile money', detail: { title: 'M-Pesa sales today', rows: todays.filter((s) => s.payment === 'M-Pesa').map(saleRow) } },
+              { label: 'Card', value: currency.format(byMethod('Card')), trend: 'Card terminal', detail: { title: 'Card sales today', rows: todays.filter((s) => s.payment === 'Card').map(saleRow) } },
+            ]
+          : view === 'Customers'
+            ? [
+                { label: 'Customers', value: '3', trend: 'Saved', detail: { title: 'Customers', rows: sampleRows.Customers } },
+                { label: 'New this month', value: '1', trend: '+1 vs last', detail: { title: 'Customers', rows: sampleRows.Customers } },
+                { label: 'Average spend', value: currency.format(24100), trend: 'Lifetime', detail: { title: 'Customers', rows: sampleRows.Customers } },
+                { label: 'Walk-ins today', value: String(todays.filter((s) => s.customer === 'Walk-in customer').length), trend: 'Today', detail: { title: 'Walk-ins today', rows: todays.filter((s) => s.customer === 'Walk-in customer').map(saleRow) } },
+              ]
+            : view === 'Suppliers'
+              ? [
+                  { label: 'Suppliers', value: '3', trend: 'Active', detail: { title: 'Suppliers', rows: sampleRows.Suppliers } },
+                  { label: 'Open orders', value: '2', trend: 'In transit', detail: { title: 'Suppliers', rows: sampleRows.Suppliers } },
+                  { label: 'Pending deliveries', value: '1', trend: 'This week', detail: { title: 'Suppliers', rows: sampleRows.Suppliers } },
+                  { label: 'On-time rate', value: '94%', trend: 'Last 30 days', detail: { title: 'Suppliers', rows: sampleRows.Suppliers } },
+                ]
+              : [
+                  { label: 'Staff on duty', value: '2', trend: 'Today', detail: { title: 'Staff', rows: sampleRows.Staff } },
+                  { label: 'Cashiers', value: '2', trend: 'Shifts', detail: { title: 'Cashiers', rows: sampleRows.Staff.filter((r) => r.detail.includes('Cashier')) } },
+                  { label: 'Admins', value: '1', trend: 'Full access', detail: { title: 'Admins', rows: sampleRows.Staff.filter((r) => r.detail.includes('Admin')) } },
+                  { label: 'Sales this shift', value: String(todays.length), trend: 'Today', detail: { title: 'Sales this shift', rows: todays.map(saleRow) } },
+                ]
+
+
+
   const rows: { name: string; detail: string; extra: string }[] =
     view === 'Products'
       ? products.map((p) => ({ name: p.name, detail: `${p.sku} · ${p.category}`, extra: currency.format(p.price) }))
       : view === 'Dashboard' || view === 'Reports'
         ? sales.slice(0, 6).map((s) => ({
             name: s.id,
-            detail: `${s.payment} · ${s.items.length} items · ${new Date(s.time).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}`,
+            detail: `${s.payment}${s.phone ? ` · ${s.phone}` : ''} · ${s.items.length} items · ${new Date(s.time).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}`,
             extra: currency.format(s.total),
           }))
         : sampleRows[view] ?? []
@@ -580,7 +647,21 @@ function OverviewView({ view, products, sales, onAddProduct }: { view: View; pro
 
   return (
     <div className="overview">
-      <div className="metric-grid">{cards.map((card) => <article className="metric-card" key={card.label}><span>{card.label}</span><strong>{card.value}</strong><small>{card.trend}</small></article>)}</div>
+      <div className="metric-grid">
+        {cards.map((card) => (
+          <button
+            type="button"
+            className={`metric-card${card.detail ? ' clickable' : ''}`}
+            key={card.label}
+            disabled={!card.detail}
+            onClick={() => card.detail && setCardDetail(card.detail)}
+          >
+            <span>{card.label}</span>
+            <strong>{card.value}</strong>
+            <small>{card.trend}</small>
+          </button>
+        ))}
+      </div>
       <section className="data-panel">
         <div className="data-heading"><div><span className="eyebrow">{view}</span><h2>{heading}</h2></div>{view === 'Products' && <button onClick={onAddProduct}><Plus size={16} /> Add product</button>}</div>
         <div className="data-table">
@@ -595,6 +676,28 @@ function OverviewView({ view, products, sales, onAddProduct }: { view: View; pro
               ))}
         </div>
       </section>
+
+      {cardDetail && (
+        <div className="modal-backdrop" onMouseDown={() => setCardDetail(null)}>
+          <div className="checkout-modal detail-modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="data-heading">
+              <div><span className="eyebrow">{view}</span><h2>{cardDetail.title}</h2></div>
+              <button type="button" aria-label="Close" onClick={() => setCardDetail(null)}><X size={16} /></button>
+            </div>
+            <div className="data-table">
+              {cardDetail.rows.length === 0
+                ? <div className="empty-state">Nothing recorded yet</div>
+                : cardDetail.rows.map((row) => (
+                    <div className="data-row" key={row.name}>
+                      <div className="row-icon"><Archive size={16} /></div>
+                      <div><strong>{row.name}</strong><span>{row.detail}</span></div>
+                      <strong>{row.extra}</strong>
+                    </div>
+                  ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
