@@ -9,7 +9,7 @@ import './App.css'
 type Product = { id: number; name: string; sku: string; price: number; stock: number; category: string }
 type CartItem = Product & { quantity: number }
 type PaymentMethod = 'Cash' | 'M-Pesa' | 'Card'
-type PayState = 'idle' | 'sending' | 'waiting' | 'failed'
+type PayState = 'idle' | 'sending' | 'waiting' | 'success' | 'failed'
 type PayStatus = {
   ok?: boolean
   settled?: boolean
@@ -235,7 +235,7 @@ function App() {
         }
 
         if (status?.resultCode === 0) {
-          setPayState('idle')
+          setPayState('success')
           completeSale(saleId, mpesaPhone, status.mpesaReceipt)
           // The receipt number rides in on the callback, which can arrive a beat
           // after the query already reports success. The sale is finished either
@@ -460,16 +460,17 @@ function App() {
                   )}
                   {payment === 'Card' && cardRef.trim() !== '' && !cardOk && <p className="field-error">Enter the terminal reference (3+ characters)</p>}
                   <button className="pay-button" disabled={!cart.length || !paymentOk || payBusy} onClick={handlePay}>{payLabel}</button>
-                  {payment === 'M-Pesa' && payState === 'waiting' && <p className="pay-status">Waiting for confirmation — keep this open…</p>}
+                  {payment === 'M-Pesa' && payState === 'waiting' && <p className="pay-status">Sent prompt<span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></p>}
                   {payment === 'M-Pesa' && payState === 'sending' && <p className="pay-status">Requesting a prompt from M-Pesa…</p>}
                   {payError && <p className="field-error">{payError}</p>}
                 </>
               )}
+              {payState === 'success' && cart.length === 0 && <p className="pay-status success">Payment successful</p>}
             </aside>
           </div>
         )}
 
-        {view !== 'Point of Sale' && <OverviewView view={view} products={products} sales={sales} onAddProduct={() => setAddOpen(true)} />}
+        {view !== 'Point of Sale' && <OverviewView view={view} products={products} sales={sales} onAddProduct={() => setAddOpen(true)} onOpenReceipt={setReceipt} />}
       </main>
 
       {addOpen && (
@@ -504,14 +505,15 @@ function App() {
             <div className="receipt-head"><div className="brand-mark">{STORE_NAME.charAt(0)}</div><strong>{STORE_NAME}</strong></div>
             <p>Receipt {receipt.id}</p>
             <p>{new Date(receipt.time).toLocaleString('en-KE')}</p>
-            <div className="receipt-line"><span>Customer</span><strong>{receipt.customer}</strong></div>
+            <div className="receipt-line"><span>Paid by</span><strong>{receipt.customer}</strong></div>
             <div className="receipt-line"><span>Phone</span><strong>{receipt.phone || '—'}</strong></div>
             {receipt.items.map((item) => <div className="receipt-line" key={item.id}><span>{item.quantity} × {item.name}</span><strong>{currency.format(item.price * item.quantity)}</strong></div>)}
             <div className="receipt-line"><span>Subtotal</span><strong>{currency.format(receipt.subtotal)}</strong></div>
             <div className="receipt-line"><span>VAT (16%)</span><strong>{currency.format(receipt.tax)}</strong></div>
             <div className="receipt-total"><span>Total</span><strong>{currency.format(receipt.total)}</strong></div>
-            <div className="receipt-line"><span>Paid by</span><strong>{receipt.payment}</strong></div>
+            <div className="receipt-line"><span>Payment</span><strong>{receipt.payment}</strong></div>
             {receipt.mpesaReceipt && <div className="receipt-line"><span>Transaction</span><strong>{receipt.mpesaReceipt}</strong></div>}
+            <p className="receipt-thanks">Thank you for shopping with us and welcome back</p>
             <div className="receipt-actions"><button onClick={() => setReceipt(null)}>Close</button><button onClick={() => window.print()}><Printer size={16} /> Print</button></div>
           </div>
         </div>
@@ -525,7 +527,7 @@ type DetailRow = { name: string; detail: string; extra: string }
 type DetailPanel = { title: string; rows: DetailRow[] }
 type Card = { label: string; value: string; trend: string; detail?: DetailPanel }
 
-function OverviewView({ view, products, sales, onAddProduct }: { view: View; products: Product[]; sales: Sale[]; onAddProduct: () => void }) {
+function OverviewView({ view, products, sales, onAddProduct, onOpenReceipt }: { view: View; products: Product[]; sales: Sale[]; onAddProduct: () => void; onOpenReceipt: (sale: Sale) => void }) {
   // oxlint-disable-next-line react/purity -- day boundary is display-only; client-only app, no SSR mismatch
   const startOfToday = new Date()
   startOfToday.setHours(0, 0, 0, 0)
@@ -622,7 +624,7 @@ function OverviewView({ view, products, sales, onAddProduct }: { view: View; pro
 
 
 
-  const rows: { name: string; detail: string; extra: string }[] =
+  const rows: { name: string; detail: string; extra: string; sale?: Sale }[] =
     view === 'Products'
       ? products.map((p) => ({ name: p.name, detail: `${p.sku} · ${p.category}`, extra: currency.format(p.price) }))
       : view === 'Dashboard' || view === 'Reports'
@@ -630,6 +632,7 @@ function OverviewView({ view, products, sales, onAddProduct }: { view: View; pro
             name: s.id,
             detail: `${s.payment}${s.phone ? ` · ${s.phone}` : ''} · ${s.items.length} items · ${new Date(s.time).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}`,
             extra: currency.format(s.total),
+            sale: s,
           }))
         : sampleRows[view] ?? []
 
@@ -667,13 +670,21 @@ function OverviewView({ view, products, sales, onAddProduct }: { view: View; pro
         <div className="data-table">
           {rows.length === 0
             ? <div className="empty-state">{emptyMessage}</div>
-            : rows.map((row) => (
-                <div className="data-row" key={row.name}>
-                  <div className="row-icon"><Archive size={16} /></div>
-                  <div><strong>{row.name}</strong><span>{row.detail}</span></div>
-                  <strong>{row.extra}</strong>
-                </div>
-              ))}
+            : rows.map((row) => {
+                const sale = row.sale
+                const body = (
+                  <>
+                    <div className="row-icon"><Archive size={16} /></div>
+                    <div><strong>{row.name}</strong><span>{row.detail}</span></div>
+                    <strong>{row.extra}</strong>
+                  </>
+                )
+                return sale ? (
+                  <button type="button" className="data-row clickable" key={row.name} onClick={() => onOpenReceipt(sale)}>{body}</button>
+                ) : (
+                  <div className="data-row" key={row.name}>{body}</div>
+                )
+              })}
         </div>
       </section>
 

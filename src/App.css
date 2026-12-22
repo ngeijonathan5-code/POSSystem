@@ -95,6 +95,9 @@ button.metric-card { font: inherit; text-align: left; cursor: pointer; transitio
 .data-heading h2 { font: 700 18px 'Manrope'; margin: 3px 0 0; }
 .data-heading button { height: 38px; border: 0; border-radius: 8px; background: #1f4a39; color: #fff; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
 .data-row { min-height: 58px; border-top: 1px solid #edf1ee; display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; }
+button.data-row { width: 100%; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 0 6px; }
+button.data-row:hover { background: #f6faf7; }
+button.data-row:focus-visible { outline: 2px solid #1f4a39; outline-offset: -2px; }
 .row-icon { width: 34px; height: 34px; border-radius: 8px; background: #edf4ea; display: grid; place-items: center; color: #52745f; }
 .data-row strong { font-size: 13px; }
 .data-row span { display: block; color: #89958f; font-size: 11px; margin-top: 3px; }
@@ -115,6 +118,13 @@ button.metric-card { font: inherit; text-align: left; cursor: pointer; transitio
 .pay-status { color: #2d7054; background: #edf5ef; border: 1px solid #cfe4d8; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 700; margin: 8px 0 0; text-align: center; animation: payPulse 1.6s ease-in-out infinite; }
 @keyframes payPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .pay-status { animation: none; } }
+.pay-status .dots { margin-left: 3px; }
+.pay-status .dots i { font-style: normal; animation: dotBlink 1.2s infinite; }
+.pay-status .dots i:nth-child(2) { animation-delay: .2s; }
+.pay-status .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes dotBlink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+.pay-status.success { animation: none; color: #14663f; background: #e6f6ec; border-color: #b3e2c6; }
+@media (prefers-reduced-motion: reduce) { .pay-status .dots i { animation: none; } }
 .change-line { color: #1f4a39; background: #edf5ef; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 8px 0 0; display: flex; justify-content: space-between; }
 .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .add-grid .full { grid-column: 1 / -1; }
@@ -122,6 +132,7 @@ button.metric-card { font: inherit; text-align: left; cursor: pointer; transitio
 .receipt-head { display: flex; align-items: center; justify-content: center; gap: 9px; border-bottom: 1px dashed #ccd5d0; padding-bottom: 12px; }
 .receipt-head .brand-mark { width: 32px; height: 32px; }
 .receipt-modal p { text-align: center; color: #66756e; font-size: 12px; }
+.receipt-thanks { border-top: 1px dashed #ccd5d0; margin-top: 14px; padding-top: 12px; color: #1f4a39; font-weight: 700; }
 .receipt-line, .receipt-total { display: flex; justify-content: space-between; font-size: 12px; padding: 7px 0; }
 .receipt-total { border-top: 1px dashed #ccd5d0; margin-top: 8px; font-size: 16px; }
 .receipt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
