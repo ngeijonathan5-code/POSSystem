@@ -515,7 +515,7 @@ function App() {
         <div className="modal-backdrop receipt-backdrop" onMouseDown={() => setReceipt(null)}>
           <div className="receipt-modal" onMouseDown={(e) => e.stopPropagation()}>
             <div className="receipt-head"><div className="brand-mark">{STORE_NAME.charAt(0)}</div><strong>{STORE_NAME}</strong></div>
-            <p>Receipt {receipt.id}</p>
+            <div className="receipt-line receipt-id"><span>Receipt no.</span><strong>{receipt.id}</strong></div>
             <p>{new Date(receipt.time).toLocaleString('en-KE')}</p>
             <div className="receipt-line"><span>Paid by</span><strong>{receipt.customer}</strong></div>
             <div className="receipt-line"><span>Phone</span><strong>{receipt.phone || '—'}</strong></div>

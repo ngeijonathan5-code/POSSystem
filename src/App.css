@@ -148,6 +148,9 @@ button.data-row:focus-visible { outline: 2px solid #1f4a39; outline-offset: -2px
 .receipt-head { display: flex; align-items: center; justify-content: center; gap: 9px; border-bottom: 1px dashed #ccd5d0; padding-bottom: 12px; }
 .receipt-head .brand-mark { width: 32px; height: 32px; }
 .receipt-modal p { text-align: center; color: #66756e; font-size: 12px; }
+.receipt-id { border-bottom: 1px dashed #ccd5d0; padding-bottom: 9px; }
+.receipt-id span { color: #66756e; font-weight: 700; }
+.receipt-id strong { font-size: 14px; letter-spacing: .2px; }
 .receipt-thanks { border-top: 1px dashed #ccd5d0; margin-top: 14px; padding-top: 12px; color: #1f4a39; font-weight: 700; }
 .receipt-line, .receipt-total { display: flex; justify-content: space-between; font-size: 12px; padding: 7px 0; }
 .receipt-total { border-top: 1px dashed #ccd5d0; margin-top: 8px; font-size: 16px; }
@@ -164,5 +167,8 @@ button.data-row:focus-visible { outline: 2px solid #1f4a39; outline-offset: -2px
   .receipt-backdrop { position: static; display: block; background: none; backdrop-filter: none; }
   .receipt-modal { width: 100%; max-width: none; border-radius: 0; box-shadow: none; padding: 0; }
   .receipt-actions, .modal-close { display: none !important; }
+  /* Some browsers drop non-black text unless colour is forced on. */
+  .receipt-modal, .receipt-modal * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .receipt-modal { color: #17211d; }
   body { background: #fff; }
 }
