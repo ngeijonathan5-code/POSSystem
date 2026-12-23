@@ -21,7 +21,12 @@ type PayStatus = {
   error?: string
 }
 type View = 'Dashboard' | 'Point of Sale' | 'Products' | 'Customers' | 'Suppliers' | 'Staff' | 'Reports'
-type Sale = { id: string; time: string; items: CartItem[]; subtotal: number; tax: number; total: number; payment: PaymentMethod; customer: string; phone?: string; mpesaReceipt?: string }
+type Sale = { id: string; time: string; items: CartItem[]; subtotal: number; tax: number; total: number; payment: PaymentMethod; customer: string; phone?: string; mpesaReceipt?: string; invoice?: string }
+
+// KRA eTIMS business settings. Held locally: the receipt carries these details
+// today, but nothing is submitted to KRA until a live connection exists.
+type EtimsConfig = { pin: string; vatNo: string; branch: string; enabled: boolean }
+const ETIMS_EMPTY: EtimsConfig = { pin: '', vatNo: '', branch: '', enabled: false }
 
 const initialProducts: Product[] = [
   { id: 1, name: 'Unga wa Dola 2kg', sku: 'FL-001', price: 180, stock: 42, category: 'Groceries' },
@@ -74,6 +79,7 @@ function App() {
   const [receipt, setReceipt] = useState<Sale | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [draft, setDraft] = useState({ name: '', price: '', stock: '', category: 'Groceries' })
+  const [etims, setEtims] = useState<EtimsConfig>(() => loadState('paynest-etims', ETIMS_EMPTY))
 
   useEffect(() => {
     localStorage.setItem('paynest-products', JSON.stringify(products))
@@ -82,6 +88,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem('paynest-sales', JSON.stringify(sales.slice(0, 100)))
   }, [sales])
+
+  useEffect(() => {
+    localStorage.setItem('paynest-etims', JSON.stringify(etims))
+  }, [etims])
 
   const filtered = useMemo(
     () => products.filter((p) => {
@@ -172,6 +182,8 @@ function App() {
       total,
       payment,
       customer: customer.trim() || 'Walk-in customer',
+      // Sequential invoice number printed in the eTIMS block on the receipt.
+      invoice: `INV-${String(sales.length + 1).padStart(6, '0')}`,
       // The customer field may default to "Walk-in customer", so the number the
       // money actually came from is the only real record of who paid.
       phone: phone || undefined,
@@ -470,7 +482,7 @@ function App() {
           </div>
         )}
 
-        {view !== 'Point of Sale' && <OverviewView view={view} products={products} sales={sales} onAddProduct={() => setAddOpen(true)} onOpenReceipt={setReceipt} />}
+        {view !== 'Point of Sale' && <OverviewView view={view} products={products} sales={sales} etims={etims} onChangeEtims={setEtims} onAddProduct={() => setAddOpen(true)} onOpenReceipt={setReceipt} />}
       </main>
 
       {addOpen && (
@@ -513,6 +525,14 @@ function App() {
             <div className="receipt-total"><span>Total</span><strong>{currency.format(receipt.total)}</strong></div>
             <div className="receipt-line"><span>Payment</span><strong>{receipt.payment}</strong></div>
             {receipt.mpesaReceipt && <div className="receipt-line"><span>Transaction</span><strong>{receipt.mpesaReceipt}</strong></div>}
+            {etims.enabled && (receipt.invoice || etims.pin || etims.vatNo) && (
+              <div className="etims-block">
+                {receipt.invoice && <div className="receipt-line"><span>Invoice</span><strong>{receipt.invoice}</strong></div>}
+                {etims.pin && <div className="receipt-line"><span>KRA PIN</span><strong>{etims.pin}</strong></div>}
+                {etims.vatNo && <div className="receipt-line"><span>VAT no</span><strong>{etims.vatNo}</strong></div>}
+                {etims.branch && <div className="receipt-line"><span>Branch</span><strong>{etims.branch}</strong></div>}
+              </div>
+            )}
             <p className="receipt-thanks">Thank you for shopping with us and welcome back</p>
             <div className="receipt-actions"><button onClick={() => setReceipt(null)}>Close</button><button onClick={() => window.print()}><Printer size={16} /> Print</button></div>
           </div>
@@ -527,7 +547,7 @@ type DetailRow = { name: string; detail: string; extra: string }
 type DetailPanel = { title: string; rows: DetailRow[] }
 type Card = { label: string; value: string; trend: string; detail?: DetailPanel }
 
-function OverviewView({ view, products, sales, onAddProduct, onOpenReceipt }: { view: View; products: Product[]; sales: Sale[]; onAddProduct: () => void; onOpenReceipt: (sale: Sale) => void }) {
+function OverviewView({ view, products, sales, etims, onChangeEtims, onAddProduct, onOpenReceipt }: { view: View; products: Product[]; sales: Sale[]; etims: EtimsConfig; onChangeEtims: (next: EtimsConfig) => void; onAddProduct: () => void; onOpenReceipt: (sale: Sale) => void }) {
   // oxlint-disable-next-line react/purity -- day boundary is display-only; client-only app, no SSR mismatch
   const startOfToday = new Date()
   startOfToday.setHours(0, 0, 0, 0)
@@ -540,6 +560,9 @@ function OverviewView({ view, products, sales, onAddProduct, onOpenReceipt }: { 
 
   // Opening a metric card reveals the records that make up the number.
   const [cardDetail, setCardDetail] = useState<DetailPanel | null>(null)
+
+  // KRA eTIMS details are entered from the Dashboard.
+  const [etimsOpen, setEtimsOpen] = useState(false)
 
   const saleRow = (s: Sale): DetailRow => ({
     name: s.id,
@@ -665,6 +688,25 @@ function OverviewView({ view, products, sales, onAddProduct, onOpenReceipt }: { 
           </button>
         ))}
       </div>
+      {view === 'Dashboard' && (
+        <section className="etims-panel">
+          <div className="etims-info">
+            <span className="eyebrow">KRA eTIMS</span>
+            <h2>{etims.enabled ? 'Configured' : 'Not configured'}</h2>
+            <p>
+              {etims.enabled
+                ? `${todays.length} invoice${todays.length === 1 ? '' : 's'} issued today`
+                : 'Add your KRA PIN and VAT number so receipts carry the eTIMS details'}
+            </p>
+            <small>Invoices print on receipts but are not yet submitted to KRA.</small>
+          </div>
+          <div className="etims-actions">
+            <span className={`etims-dot${etims.enabled ? ' on' : ''}`} aria-hidden="true" />
+            <button onClick={() => setEtimsOpen(true)}>{etims.enabled ? 'Edit details' : 'Set up eTIMS'}</button>
+          </div>
+        </section>
+      )}
+
       <section className="data-panel">
         <div className="data-heading"><div><span className="eyebrow">{view}</span><h2>{heading}</h2></div>{view === 'Products' && <button onClick={onAddProduct}><Plus size={16} /> Add product</button>}</div>
         <div className="data-table">
@@ -706,6 +748,32 @@ function OverviewView({ view, products, sales, onAddProduct, onOpenReceipt }: { 
                     </div>
                   ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {etimsOpen && (
+        <div className="modal-backdrop" onMouseDown={() => setEtimsOpen(false)}>
+          <div className="checkout-modal detail-modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="data-heading">
+              <div><span className="eyebrow">KRA eTIMS</span><h2>Business details</h2></div>
+              <button type="button" aria-label="Close" onClick={() => setEtimsOpen(false)}><X size={16} /></button>
+            </div>
+            <label className="form-field">KRA PIN
+              <input value={etims.pin} maxLength={11} placeholder="P051234567X" onChange={(e) => onChangeEtims({ ...etims, pin: e.target.value.toUpperCase() })} />
+            </label>
+            <label className="form-field">VAT registration number
+              <input value={etims.vatNo} inputMode="numeric" placeholder="e.g. 1234567890" onChange={(e) => onChangeEtims({ ...etims, vatNo: e.target.value })} />
+            </label>
+            <label className="form-field">Branch
+              <input value={etims.branch} placeholder="Main Store" onChange={(e) => onChangeEtims({ ...etims, branch: e.target.value })} />
+            </label>
+            <label className="etims-toggle">
+              <input type="checkbox" checked={etims.enabled} onChange={(e) => onChangeEtims({ ...etims, enabled: e.target.checked })} />
+              <span>Show eTIMS details on receipts</span>
+            </label>
+            <p className="etims-note">Receipts carry these details now. Nothing is sent to KRA yet — that needs your eTIMS credentials and a live connection.</p>
+            <button className="pay-button" onClick={() => setEtimsOpen(false)}>Done</button>
           </div>
         </div>
       )}

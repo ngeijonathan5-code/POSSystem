@@ -98,6 +98,22 @@ button.metric-card { font: inherit; text-align: left; cursor: pointer; transitio
 button.data-row { width: 100%; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 0 6px; }
 button.data-row:hover { background: #f6faf7; }
 button.data-row:focus-visible { outline: 2px solid #1f4a39; outline-offset: -2px; }
+
+/* KRA eTIMS — Dashboard status panel, settings modal, receipt block */
+.etims-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #fff; border: 1px solid #e3eae6; border-radius: 13px; padding: 16px 18px; margin-top: 16px; }
+.etims-info .eyebrow { display: block; }
+.etims-info h2 { font-size: 17px; margin: 3px 0 5px; }
+.etims-info p { color: #66756e; font-size: 12px; margin: 0; }
+.etims-info small { display: block; color: #9aa7a1; font-size: 11px; margin-top: 5px; }
+.etims-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.etims-actions button { height: 38px; padding: 0 16px; border-radius: 8px; border: 1px solid #dde5e0; background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+.etims-actions button:hover { border-color: #b9d3c4; }
+.etims-dot { width: 9px; height: 9px; border-radius: 50%; background: #ccd5d0; }
+.etims-dot.on { background: #2d9d63; box-shadow: 0 0 0 4px rgba(45, 157, 99, .15); }
+.etims-toggle { display: flex; align-items: center; gap: 9px; font-size: 13px; margin-top: 4px; cursor: pointer; }
+.etims-toggle input { width: 16px; height: 16px; accent-color: #1f4a39; }
+.etims-note { color: #89958f; font-size: 11px; line-height: 1.5; background: #f6f9f7; border-radius: 8px; padding: 9px 11px; margin: 12px 0 0; }
+.etims-block { border-top: 1px dashed #ccd5d0; margin-top: 12px; padding-top: 6px; }
 .row-icon { width: 34px; height: 34px; border-radius: 8px; background: #edf4ea; display: grid; place-items: center; color: #52745f; }
 .data-row strong { font-size: 13px; }
 .data-row span { display: block; color: #89958f; font-size: 11px; margin-top: 3px; }
